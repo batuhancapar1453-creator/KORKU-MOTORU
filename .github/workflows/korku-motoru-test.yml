@@ -1,4 +1,4 @@
-name: KORKU MOTORU - Otomatik Render, QA ve YouTube Yükleme
+name: KORKU MOTORU V7 - AI Hikâye, Sinematik Render, QA ve YouTube Yükleme
 
 on:
   workflow_dispatch:
@@ -8,6 +8,11 @@ on:
         required: false
         default: "son-gorulme"
         type: string
+      generate_story:
+        description: "Yeni özgün hikâye üret (OpenAI API anahtarı gerekir)"
+        required: false
+        default: false
+        type: boolean
       publish:
         description: "QA başarılıysa YouTube'a yükle"
         required: false
@@ -20,7 +25,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: korku-motoru-youtube-publisher
+  group: korku-motoru-v7-youtube-publisher
   cancel-in-progress: false
 
 jobs:
@@ -130,6 +135,18 @@ jobs:
       - name: Python bağımlılıklarını kur
         run: python -m pip install --upgrade pip && python -m pip install numpy pillow edge-tts google-api-python-client google-auth
 
+      - name: Yeni özgün hikâye üret (isteğe bağlı / günlük)
+        if: github.event_name == 'schedule' || inputs.generate_story
+        env:
+          PROJECT_ROOT: ${{ steps.project.outputs.root }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$PROJECT_ROOT"
+          python automation/generate_story.py
+
       - name: Sıradaki bölümü hazırla
         id: episode
         shell: bash
@@ -143,6 +160,10 @@ jobs:
           if [ "$EPISODE" -lt 1 ] || [ "$EPISODE" -gt "$TOTAL" ]; then echo "::error::Yeni bölüm kalmadı."; exit 1; fi
           echo "episode=$EPISODE" >> "$GITHUB_OUTPUT"
           python automation/prepare_episode.py "$EPISODE"
+      - name: V7 hikâye, mekân ve zaman çizelgesini doğrula
+        env:
+          PROJECT_ROOT: ${{ steps.project.outputs.root }}
+        run: cd "$PROJECT_ROOT" && python automation/validate_story.py
 
       - name: Hikâye ve motor dosyalarını doğrula
         env:
@@ -236,10 +257,11 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: korku-motoru-render-${{ github.run_number }}
+          name: korku-motoru-v7-render-${{ github.run_number }}
           path: |
             ${{ steps.project.outputs.root }}/stories/${{ steps.project.outputs.story }}/out/
             ${{ steps.project.outputs.root }}/stories/${{ steps.project.outputs.story }}/voice/
+            ${{ steps.project.outputs.root }}/stories/${{ steps.project.outputs.story }}/scene_plan.json
             ${{ runner.temp }}/video-quality.json
             ${{ runner.temp }}/video-samples/
           if-no-files-found: warn
