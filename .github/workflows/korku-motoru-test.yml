@@ -11,7 +11,7 @@ on:
       publish:
         description: "QA başarılıysa YouTube'a yükle"
         required: false
-        default: false
+        default: true
         type: boolean
   schedule:
     - cron: "0 18 * * *"
