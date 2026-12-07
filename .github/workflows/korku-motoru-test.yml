@@ -1,4 +1,4 @@
-name: KORKU MOTORU V7 - AI Hikâye, Sinematik Render, QA ve YouTube Yükleme
+name: KORKU MOTORU V7.2 - OAuth yenileme hatası açıklamalı yükleme
 
 on:
   workflow_dispatch:
